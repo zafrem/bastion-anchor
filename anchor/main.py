@@ -72,7 +72,7 @@ def main() -> None:
     app = build_app(cfg, pub, hm)
     uvicorn.run(
         app,
-        host="0.0.0.0",
+        host=cfg.server.host,
         port=cfg.server.rest_port,
         log_level="info",
     )
