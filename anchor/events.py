@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 _MODULE = "anchor"
 _MODULE_VERSION = "3.0.0"
 _SCHEMA_VER = "1.0"
+_RECONNECT_WAIT_S = 2  # pause between attempts to reach NATS (shortened in tests)
 _SUBJECT_PFX = "bastion.events.anchor"
 
 
@@ -176,6 +177,7 @@ class Publisher:
     def __init__(self, nats_url: str) -> None:
         self._url = nats_url
         self._nc = None
+        self._connecting = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._thread: Optional[threading.Thread] = None
         if nats_url:
@@ -185,16 +187,23 @@ class Publisher:
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True, name="anchor-nats")
         self._thread.start()
-        asyncio.run_coroutine_threadsafe(self._connect(), self._loop)
+        self._connecting = asyncio.run_coroutine_threadsafe(self._connect(), self._loop)
 
     async def _connect(self) -> None:
         try:
             import nats
+
+            # nats-py accepts only coroutine functions as callbacks and refuses to connect otherwise.
+            async def on_error(exc: Exception) -> None:
+                log.warning("[anchor-events] nats error: %s", exc)
+
             self._nc = await nats.connect(
                 self._url,
-                max_reconnect_attempts=5,
-                reconnect_time_wait=2,
-                error_cb=lambda e: log.warning("[anchor-events] nats error: %s", e),
+                # Keep trying for as long as the process runs, including the first connection (connect()
+                # does not return until it succeeds): giving up would silence events until a restart.
+                max_reconnect_attempts=-1,
+                reconnect_time_wait=_RECONNECT_WAIT_S,
+                error_cb=on_error,
             )
         except Exception as exc:
             log.warning("[anchor-events] nats unavailable (%s), events disabled", exc)
@@ -215,5 +224,19 @@ class Publisher:
             log.debug("[anchor-events] publish failed: %s", exc)
 
     def close(self) -> None:
-        if self._nc and self._loop:
-            asyncio.run_coroutine_threadsafe(self._nc.drain(), self._loop)
+        if not self._loop:
+            return
+        if self._nc:
+            asyncio.run_coroutine_threadsafe(self._shutdown(), self._loop)
+        elif self._connecting:
+            self._connecting.cancel()  # still waiting for the first connection
+
+    async def _shutdown(self) -> None:
+        try:
+            # Draining needs a connection; without one, just stop retrying.
+            if self._nc.is_connected:
+                await self._nc.drain()
+            else:
+                await self._nc.close()
+        except Exception as exc:
+            log.debug("[anchor-events] close failed: %s", exc)
