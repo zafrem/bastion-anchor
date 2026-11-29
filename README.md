@@ -1,7 +1,7 @@
 # Bastion-Anchor (Module E)
 
 ## Overview
-**Bastion-Anchor** protects the embedding layer and ensures output integrity in the RAG pipeline. It ensures that numerical representations (vectors) are resistant to privacy attacks, free from systematic bias, and that LLM responses remain grounded and fair.
+**Bastion-Anchor** protects the embedding layer and ensures output integrity in the RAG pipeline. It adds noise to embeddings to make privacy attacks harder, measures bias, and checks that LLM responses stay grounded.
 
 ## Symmetric Security Modes
 Anchor applies security at both ends of the embedding lifecycle:
@@ -9,7 +9,7 @@ Anchor applies security at both ends of the embedding lifecycle:
 ### Phase 1: Input Security (Anchor-IN)
 When documents are being indexed or queries are being searched:
 - **Noise Injection:** Gaussian or Laplacian noise is added to embeddings.
-- **Privacy Protection:** Prevents reconstruction of original text from vector representations.
+- **Privacy Protection:** Aims to make reconstructing text from vectors harder. This is not formal differential privacy, and resistance to an inversion attack has not been measured. At the default σ = 0.01, a 1024-dimension unit vector keeps a cosine similarity of about 0.95 with the original.
 - **Bias Measurement:** Uses WEAT (Word Embedding Association Test) to detect model bias.
 
 ### Phase 2: Output Security (Anchor-OUT)
@@ -26,8 +26,7 @@ When the LLM generates a response:
 
 ## Documentation
 - [Design Document](DESIGN.md)
-- [Main SRS (Input Phase)](docs/bastion_anchor_srs_v1.0_en.md)
-- [Output SRS (Output Phase)](docs/bastion_anchor_output_srs_v1.0_en.md)
+- [SRS Document](docs/13_module_anchor_srs_v3.md)
 - [Technical Guide](docs/TECHNICAL_GUIDE.md)
 
 **Technical deep-dives (code-based):**
@@ -40,7 +39,7 @@ Anchor is a **Python / FastAPI** service.
 
 ### Prerequisites
 - Python 3.11+
-- (Optional) NATS for event streaming — Anchor runs without it (events are disabled and logged as a warning)
+- (Optional) NATS for event streaming — Anchor runs without it and keeps trying to connect
 
 ### Install
 ```bash
@@ -69,6 +68,10 @@ Anchor starts the REST API on **:8083** and gRPC on **:9093**.
 - **gRPC:** `:9093`
 - **Health:** `GET /v1/health`
 - **Metrics:** Prometheus at `GET /v1/metrics`
+
+## Events
+
+Anchor publishes its events to NATS at `events.nats_url`, where Tracker reads them. The shipped config points at `nats://nats:4222`, the Docker host name. If NATS is not reachable it keeps retrying, and requests are not affected. Set the URL to `""` to publish nothing; the `events.enabled` key is accepted but not read.
 
 ## Integration
 Anchor follows the Bastion-RAG standard gRPC and REST patterns, typically sitting between Module C (Navigator) and the LLM, and feeding metrics to Module D (Tracker).
