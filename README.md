@@ -75,3 +75,7 @@ Anchor publishes its events to NATS at `events.nats_url`, where Tracker reads th
 
 ## Integration
 Anchor follows the Bastion-RAG standard gRPC and REST patterns, typically sitting between Module C (Navigator) and the LLM, and feeding metrics to Module D (Tracker).
+
+---
+
+References: [Embedding Noise Injection](https://codeforlife.dev/bastion-rag-4-anchor-embedding-noise-injection/) ([KO](https://codeforlife.dev/bastion-rag-4-anchor-%ec%9e%84%eb%b2%a0%eb%94%a9-%eb%85%b8%ec%9d%b4%ec%a6%88-%ec%a3%bc%ec%9e%85/)) · [Bias Verification](https://codeforlife.dev/bastion-rag-embedding-model-bias-verification/) ([KO](https://codeforlife.dev/bastion-rag-4-anchor-%ec%9e%84%eb%b2%a0%eb%94%a9-%eb%aa%a8%eb%8d%b8-%ed%8e%b8%ed%96%a5%ec%84%b1-%ea%b2%80%ec%a6%9d/)) · [Bastion-RAG](https://codeforlife.dev/bastion-project-security-rag/) · [codeforlife.dev](https://codeforlife.dev/)
